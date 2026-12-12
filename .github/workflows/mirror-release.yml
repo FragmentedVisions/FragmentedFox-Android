@@ -1,0 +1,32 @@
+name: Mirror Release from FragmentedFox
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag from FragmentedVisions/FragmentedFox (e.g. v153.8.0-build49)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mirror release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p assets
+          gh release download "$TAG" --repo FragmentedVisions/FragmentedFox --dir assets
+          TITLE=$(gh release view "$TAG" --repo FragmentedVisions/FragmentedFox --json name -q .name)
+          BODY=$(gh release view "$TAG" --repo FragmentedVisions/FragmentedFox --json body -q .body)
+
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" assets/* --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" assets/* --repo "${{ github.repository }}" --title "$TITLE" --notes "$BODY"
+          fi
